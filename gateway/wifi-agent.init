@@ -1,0 +1,11 @@
+#!/bin/sh /etc/rc.common
+# Put at /etc/init.d/wifi-agent, then:  chmod +x /etc/init.d/wifi-agent && /etc/init.d/wifi-agent enable && /etc/init.d/wifi-agent start
+START=99
+USE_PROCD=1
+
+start_service() {
+  procd_open_instance
+  procd_set_param command /usr/bin/wifi-agent.sh
+  procd_set_param respawn
+  procd_close_instance
+}

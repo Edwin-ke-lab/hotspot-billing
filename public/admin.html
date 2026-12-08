@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotspot admin</title>
+<style>
+  :root { --paper:#F3F6F4; --ink:#0E1F1A; --muted:#55675F; --line:#D3DDD8; --signal:#0B8A4B; --warn:#B3261E; --card:#fff;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:var(--font); font-size:15px; line-height:1.45; }
+  [hidden] { display:none !important; }
+  header { background:var(--ink); color:#fff; padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:800; margin-right:auto; }
+  .pill { font-size:13px; padding:4px 10px; border-radius:99px; background:#24382F; }
+  .pill.ok { background:#0B8A4B; } .pill.bad { background:var(--warn); } .pill.warn { background:#8A6A00; }
+  nav { display:flex; gap:4px; padding:0 20px; background:#fff; border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { border:0; background:none; font:inherit; font-weight:700; padding:14px 14px; cursor:pointer; color:var(--muted); border-bottom:3px solid transparent; white-space:nowrap; }
+  nav button[aria-selected=true] { color:var(--ink); border-bottom-color:var(--signal); }
+  main { padding:20px; max-width:1100px; margin:0 auto; }
+  h2 { font-size:20px; margin:0 0 14px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:22px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .stat b { display:block; font-size:26px; font-variant-numeric:tabular-nums; letter-spacing:-0.02em; }
+  .stat span { color:var(--muted); font-size:13px; }
+  .bars { display:flex; align-items:flex-end; gap:8px; height:120px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px 8px; }
+  .bar { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:12px; color:var(--muted); }
+  .bar i { display:block; width:100%; background:var(--signal); border-radius:3px 3px 0 0; min-height:2px; }
+  .bar em { font-style:normal; font-variant-numeric:tabular-nums; margin-bottom:3px; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:13px; color:var(--muted); font-weight:700; background:#EAF0ED; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .scroll { overflow-x:auto; }
+  .tag { font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; background:#E3EAE6; }
+  .tag.paid, .tag.applied, .tag.unused { background:#D5F0DF; color:#06331D; }
+  .tag.failed, .tag.expired, .tag.underpaid, .tag.revoked { background:#F7D9D6; color:#7A1812; }
+  .tag.pending, .tag.queued { background:#FFF0C2; color:#5C4600; }
+  button.btn, a.btn { font:inherit; font-weight:700; padding:8px 14px; border-radius:7px; border:2px solid var(--ink); background:transparent; color:var(--ink); cursor:pointer; text-decoration:none; display:inline-block; }
+  button.btn.main { background:var(--signal); border-color:var(--signal); color:#fff; }
+  button.btn.small { padding:3px 10px; font-size:13px; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--signal); outline-offset:2px; }
+  form.inline { display:flex; flex-wrap:wrap; gap:10px; align-items:end; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; margin-bottom:16px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:700; color:var(--muted); }
+  input, select { font:inherit; font-size:15px; padding:8px 10px; border:2px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); min-width:0; }
+  input[type=number] { width:110px; } input.wide { width:190px; }
+  .err { color:var(--warn); font-weight:700; margin:8px 0 0; }
+  .muted { color:var(--muted); }
+  .codes { background:var(--card); border:2px solid var(--signal); border-radius:8px; padding:14px; margin-bottom:16px; }
+  .codes pre { margin:8px 0 12px; font-size:16px; columns:3 140px; font-family:ui-monospace,Menlo,Consolas,monospace; }
+  .login { max-width:340px; margin:12vh auto; padding:0 20px; }
+  .login h1 { font-size:24px; margin:0 0 16px; }
+  .login input { width:100%; margin-bottom:12px; }
+  .row-actions { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+</style>
+</head>
+<body>
+
+<div class="login" id="login" hidden>
+  <h1>Hotspot admin</h1>
+  <form id="login-form">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn main" type="submit">Sign in</button>
+    <p class="err" id="login-err" hidden></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>Hotspot admin</h1>
+    <span class="pill" id="mode-pill"></span>
+    <span class="pill" id="gw-pill"></span>
+    <button class="btn small" id="logout" style="color:#fff;border-color:#fff">Sign out</button>
+  </header>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="orders" aria-selected="false">Payments</button>
+    <button role="tab" data-tab="sessions" aria-selected="false">Sessions</button>
+    <button role="tab" data-tab="vouchers" aria-selected="false">Vouchers</button>
+    <button role="tab" data-tab="packages" aria-selected="false">Packages</button>
+  </nav>
+  <main id="view"></main>
+</div>
+
+<script>
+(function () {
+  var view = document.getElementById('view');
+  var tab = 'overview';
+  var timer = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function kes(n) { return 'KES ' + Number(n).toLocaleString(); }
+  function when(ts) { return ts ? new Date(ts * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function len(min) { return min < 60 ? min + ' min' : min < 1440 ? +(min / 60).toFixed(1) + ' hrs' : +(min / 1440).toFixed(1) + ' days'; }
+  function speed(k) { return k ? (k >= 1000 ? k / 1000 + ' Mbps' : k + ' kbps') : 'Unlimited'; }
+  function api(method, url, body) {
+    return fetch(url, { method: method, headers: body ? { 'Content-Type': 'application/json' } : (method === 'GET' ? {} : { 'Content-Type': 'application/json' }), body: body ? JSON.stringify(body) : (method === 'GET' ? undefined : '{}') })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          if (r.status === 401 && url !== '/api/admin/login') { showLogin(); throw new Error('Signed out'); }
+          if (!r.ok) throw new Error(d.error || 'Something went wrong.');
+          return d;
+        });
+      });
+  }
+  function tag(s) { return '<span class="tag ' + esc(s) + '">' + esc(s) + '</span>'; }
+  function table(heads, rows, empty) {
+    if (!rows.length) return '<p class="muted">' + esc(empty) + '</p>';
+    return '<div class="scroll"><table><thead><tr>' + heads.map(function (h) { return '<th' + (h.charAt(0) === '#' ? ' class="num">' + esc(h.slice(1)) : '>' + esc(h)) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+
+  // ---- auth ----
+  function showLogin() { clearTimeout(timer); document.getElementById('app').hidden = true; document.getElementById('login').hidden = false; document.getElementById('pw').focus(); }
+  function showApp() { document.getElementById('login').hidden = true; document.getElementById('app').hidden = false; render(); }
+  document.getElementById('login-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = document.getElementById('login-err'); err.hidden = true;
+    api('POST', '/api/admin/login', { password: document.getElementById('pw').value })
+      .then(function () { document.getElementById('pw').value = ''; showApp(); })
+      .catch(function (x) { err.textContent = x.message; err.hidden = false; });
+  });
+  document.getElementById('logout').addEventListener('click', function () { api('POST', '/api/admin/logout').then(showLogin, showLogin); });
+  document.getElementById('tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]'); if (!b) return;
+    tab = b.getAttribute('data-tab');
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    render();
+  });
+
+  function render() {
+    clearTimeout(timer);
+    var fn = { overview: vOverview, orders: vOrders, sessions: vSessions, vouchers: vVouchers, packages: vPackages }[tab];
+    fn().catch(function (e) { if (e.message !== 'Signed out') view.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+  }
+  function refreshLater(ms) { timer = setTimeout(render, ms || 15000); }
+
+  // ---- overview ----
+  function vOverview() {
+    return api('GET', '/api/admin/summary').then(function (s) {
+      var mp = document.getElementById('mode-pill');
+      mp.textContent = s.mode === 'live' ? 'M-Pesa live' : s.mode === 'sandbox' ? 'M-Pesa sandbox' : 'Test mode: fake payments';
+      mp.className = 'pill ' + (s.mode === 'live' ? 'ok' : 'warn');
+      var gp = document.getElementById('gw-pill');
+      var up = s.gatewaySeenAgo !== null && s.gatewaySeenAgo < 30;
+      gp.textContent = s.gatewaySeenAgo === null ? 'Router has not connected yet' : up ? 'Router online' : 'Router offline for ' + Math.round(s.gatewaySeenAgo / 60) + ' min';
+      gp.className = 'pill ' + (up ? 'ok' : 'bad');
+      var max = Math.max.apply(null, s.days.map(function (d) { return d.revenue; }).concat([1]));
+      var bars = s.days.map(function (d) {
+        var label = new Date(d.from * 1000).toLocaleDateString([], { weekday: 'short' });
+        return '<div class="bar"><em>' + (d.revenue ? d.revenue : '') + '</em><i style="height:' + Math.round((d.revenue / max) * 70) + 'px"></i>' + esc(label) + '</div>';
+      }).join('');
+      view.innerHTML =
+        '<h2>Today</h2><div class="stats">' +
+        '<div class="stat"><b>' + kes(s.today.revenue) + '</b><span>M-Pesa today (' + s.today.orders + ' payments)</span></div>' +
+        '<div class="stat"><b>' + kes(s.voucherToday.value) + '</b><span>Vouchers redeemed today (' + s.voucherToday.count + ')</span></div>' +
+        '<div class="stat"><b>' + s.activeSessions + '</b><span>People online now</span></div>' +
+        '<div class="stat"><b>' + kes(s.week) + '</b><span>M-Pesa, last 7 days</span></div></div>' +
+        '<h2>Last 7 days (KES)</h2><div class="bars">' + bars + '</div>' +
+        (s.pendingOrders ? '<p class="muted">' + s.pendingOrders + ' payment prompt(s) waiting for a PIN.</p>' : '');
+      refreshLater();
+    });
+  }
+
+  // ---- orders ----
+  function vOrders() {
+    return api('GET', '/api/admin/orders').then(function (d) {
+      view.innerHTML = '<h2>Payments</h2>' + table(['Time', 'Phone', 'Package', '#KES', 'Receipt', 'Status', 'Note'], d.orders.map(function (o) {
+        return '<tr><td>' + esc(when(o.created_at)) + '</td><td>' + esc(o.phone) + '</td><td>' + esc(o.package_name) + '</td><td class="num">' + o.amount + '</td><td>' + esc(o.receipt || '') + '</td><td>' + tag(o.status) + '</td><td class="muted">' + esc(o.note || '') + '</td></tr>';
+      }), 'No payments yet.');
+      refreshLater();
+    });
+  }
+
+  // ---- sessions ----
+  function vSessions() {
+    return api('GET', '/api/admin/grants').then(function (d) {
+      view.innerHTML = '<h2>Sessions</h2>' + table(['Device', 'Package', 'Source', 'Started', 'Ends', 'Router', ''], d.grants.map(function (g) {
+        var live = g.expires_at > d.now && g.deauth_state === 'none';
+        var state = g.deauth_state !== 'none' ? 'revoked' : g.auth_state;
+        return '<tr><td>' + esc(g.mac) + '</td><td>' + esc(g.package_name) + '</td><td>' + esc(g.source) + '</td><td>' + esc(when(g.created_at)) + '</td><td>' + esc(when(g.expires_at)) + '</td><td>' + tag(state) + '</td><td>' +
+          (live ? '<button class="btn small" data-revoke="' + g.id + '">Disconnect</button>' : '') + '</td></tr>';
+      }), 'No sessions yet.');
+      view.onclick = function (e) {
+        var b = e.target.closest('[data-revoke]'); if (!b) return;
+        if (!confirm('Disconnect this device now? Their remaining time is lost.')) return;
+        api('POST', '/api/admin/grants/' + b.getAttribute('data-revoke') + '/revoke').then(render, function (x) { alert(x.message); });
+      };
+      refreshLater();
+    });
+  }
+
+  // ---- vouchers ----
+  function vVouchers() {
+    return Promise.all([api('GET', '/api/admin/packages'), api('GET', '/api/admin/vouchers?status=unused'), api('GET', '/api/admin/vouchers?status=used')]).then(function (r) {
+      var pk = r[0].packages.filter(function (p) { return p.active; });
+      view.innerHTML = '<h2>Vouchers</h2><p class="muted">For customers who pay cash. Print or send the codes; each works once.</p>' +
+        '<div id="new-codes"></div>' +
+        '<form class="inline" id="vform"><label>Package<select id="v-pkg">' + pk.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + ' (' + kes(p.price) + ')</option>'; }).join('') + '</select></label>' +
+        '<label>How many<input id="v-count" type="number" min="1" max="500" value="10"></label>' +
+        '<label>Label (optional)<input id="v-label" class="wide" maxlength="40" placeholder="e.g. Shop counter"></label>' +
+        '<button class="btn main" type="submit">Create vouchers</button></form><p class="err" id="v-err" hidden></p>' +
+        '<div class="row-actions"><h2 style="margin:0">Unused (' + r[1].vouchers.length + ')</h2><a class="btn small" href="/api/admin/vouchers.csv">Download CSV</a></div>' +
+        table(['Code', 'Package', '#KES', 'Label', 'Created'], r[1].vouchers.map(function (v) {
+          return '<tr><td><code>' + esc(v.code) + '</code></td><td>' + esc(v.package_name) + '</td><td class="num">' + v.price + '</td><td>' + esc(v.label || '') + '</td><td>' + esc(when(v.created_at)) + '</td></tr>';
+        }), 'No unused vouchers.') +
+        '<h2 style="margin-top:24px">Recently used</h2>' +
+        table(['Code', 'Package', 'Device', 'Used'], r[2].vouchers.slice(0, 50).map(function (v) {
+          return '<tr><td><code>' + esc(v.code) + '</code></td><td>' + esc(v.package_name) + '</td><td>' + esc(v.used_by_mac) + '</td><td>' + esc(when(v.used_at)) + '</td></tr>';
+        }), 'None used yet.');
+      document.getElementById('vform').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var err = document.getElementById('v-err'); err.hidden = true;
+        api('POST', '/api/admin/vouchers', { packageId: Number(document.getElementById('v-pkg').value), count: Number(document.getElementById('v-count').value), label: document.getElementById('v-label').value })
+          .then(function (d) {
+            vVouchers().then(function () {
+              document.getElementById('new-codes').innerHTML = '<div class="codes"><b>' + d.codes.length + ' new ' + esc(d.package) + ' voucher(s), ' + kes(d.price) + ' each</b><pre>' + d.codes.map(esc).join('\n') + '</pre><button class="btn small" id="print">Print</button></div>';
+              document.getElementById('print').onclick = function () { window.print(); };
+            });
+          }).catch(function (x) { err.textContent = x.message; err.hidden = false; });
+      });
+    });
+  }
+
+  // ---- packages ----
+  function pkgRow(p) {
+    return '<tr data-id="' + p.id + '"><td><input data-f="name" value="' + esc(p.name) + '" maxlength="40" aria-label="Name"></td>' +
+      '<td><input data-f="price" type="number" min="1" value="' + p.price + '" aria-label="Price in KES"></td>' +
+      '<td><input data-f="minutes" type="number" min="1" value="' + p.minutes + '" aria-label="Minutes"></td>' +
+      '<td><input data-f="down_kbps" type="number" min="0" value="' + p.down_kbps + '" aria-label="Download kbps"></td>' +
+      '<td><input data-f="up_kbps" type="number" min="0" value="' + p.up_kbps + '" aria-label="Upload kbps"></td>' +
+      '<td><input data-f="sort" type="number" min="0" value="' + p.sort + '" style="width:70px" aria-label="Order"></td>' +
+      '<td><input data-f="active" type="checkbox" ' + (p.active ? 'checked' : '') + ' aria-label="Shown to customers"></td>' +
+      '<td><button class="btn small" data-save="' + p.id + '">Save</button></td></tr>';
+  }
+  function vPackages() {
+    return api('GET', '/api/admin/packages').then(function (d) {
+      view.innerHTML = '<h2>Packages</h2><p class="muted">Duration is in minutes (60 = 1 hour, 1440 = 1 day). Speeds are in kbps (5000 = 5 Mbps); use 0 for no limit. Untick "Shown" to hide a package; past payments are kept.</p>' +
+        '<div class="scroll"><table><thead><tr><th>Name</th><th>Price KES</th><th>Minutes</th><th>Down kbps</th><th>Up kbps</th><th>Order</th><th>Shown</th><th></th></tr></thead><tbody>' + d.packages.map(pkgRow).join('') + '</tbody></table></div>' +
+        '<h2 style="margin-top:24px">Add a package</h2><form class="inline" id="pform">' +
+        '<label>Name<input id="n-name" class="wide" maxlength="40" required placeholder="e.g. 2 hours"></label>' +
+        '<label>Price KES<input id="n-price" type="number" min="1" required></label>' +
+        '<label>Minutes<input id="n-min" type="number" min="1" required></label>' +
+        '<label>Down kbps<input id="n-down" type="number" min="0" value="5000"></label>' +
+        '<label>Up kbps<input id="n-up" type="number" min="0" value="5000"></label>' +
+        '<button class="btn main" type="submit">Add package</button></form><p class="err" id="p-err" hidden></p>';
+      var perr = document.getElementById('p-err');
+      function fail(x) { perr.textContent = x.message; perr.hidden = false; }
+      view.onclick = function (e) {
+        var b = e.target.closest('[data-save]'); if (!b) return;
+        var tr = b.closest('tr'), v = {};
+        Array.prototype.forEach.call(tr.querySelectorAll('[data-f]'), function (i) { v[i.getAttribute('data-f')] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? Number(i.value) : i.value; });
+        perr.hidden = true;
+        api('PUT', '/api/admin/packages/' + b.getAttribute('data-save'), v).then(function () { b.textContent = 'Saved'; setTimeout(function () { b.textContent = 'Save'; }, 1200); }).catch(fail);
+      };
+      document.getElementById('pform').addEventListener('submit', function (e) {
+        e.preventDefault(); perr.hidden = true;
+        api('POST', '/api/admin/packages', { name: document.getElementById('n-name').value, price: Number(document.getElementById('n-price').value), minutes: Number(document.getElementById('n-min').value), down_kbps: Number(document.getElementById('n-down').value), up_kbps: Number(document.getElementById('n-up').value), sort: 50 }).then(render).catch(fail);
+      });
+    });
+  }
+
+  api('GET', '/api/admin/me').then(showApp, showLogin);
+})();
+</script>
+</body>
+</html>

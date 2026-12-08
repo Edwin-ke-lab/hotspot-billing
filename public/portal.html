@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1F1A">
+<title>Kerimu WiFi portal</title>
+<style>
+  /* No external fonts, scripts or images: customers have no internet until they pay. */
+  :root {
+    --paper: #F2F7F1;
+    --ink: #13271D;
+    --muted: #68796F;
+    --line: #DFE8DF;
+    --signal: #13834A;
+    --signal-ink: #0A4328;
+    --lime: #C8F27A;
+    --warn: #B3261E;
+    --font: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5;
+    padding: max(28px, env(safe-area-inset-top)) 18px max(32px, env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse at 12% 0%, #295A39 0%, transparent 36%), linear-gradient(145deg, #10271B, #1B3B2A 56%, #10271B);
+  }
+  main {
+    max-width: 720px; margin: 0 auto; padding: 30px;
+    background: #FBFCF9; border: 1px solid rgba(255,255,255,.55); border-radius: 26px;
+    box-shadow: 0 28px 80px rgba(0,0,0,.24);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; font-size: 15px; color: var(--ink); margin: 0 0 30px; }
+  .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--signal-ink); color: var(--lime); }
+  .brand-mark svg { width: 21px; height: 21px; }
+  .eyebrow { color: var(--signal); font-size: 11px; letter-spacing: .16em; font-weight: 900; text-transform: uppercase; margin: 0 0 8px; }
+  h1 { font-size: clamp(29px, 5vw, 39px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.045em; font-weight: 850; }
+  .sub { color: var(--muted); margin: 0 0 22px; }
+  [hidden] { display: none !important; }
+
+  .plans { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 25px; padding: 0; }
+  .plans li { min-width: 0; }
+  .plan {
+    position: relative; display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 2px 10px;
+    min-height: 112px; padding: 17px; border: 1px solid var(--line); border-radius: 17px;
+    background: #fff; cursor: pointer; transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  }
+  .plan:hover { transform: translateY(-2px); border-color: #9EC5A7; box-shadow: 0 8px 20px rgba(17,63,36,.08); }
+  .plan input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .plan .len { font-size: 23px; font-weight: 850; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+  .plan .meta { grid-column: 1 / -1; color: var(--muted); font-size: 13px; line-height: 1.35; }
+  .plan .price { align-self: center; color: var(--signal-ink); font-weight: 850; font-size: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .plan .price small { font-size: 10px; font-weight: 800; letter-spacing: .06em; margin-right: 4px; color: var(--muted); }
+  .plan-badge { grid-column: 1 / -1; color: var(--signal); font-size: 9px; line-height: 1.2; font-weight: 900; letter-spacing: .12em; }
+  .plan.selected { border-color: var(--signal-ink); background: #F0F7E9; box-shadow: inset 0 0 0 1px var(--signal-ink), 0 8px 20px rgba(17,63,36,.08); }
+  .plan.selected .len { color: var(--signal-ink); }
+  .plan:focus-within { outline: 3px solid #8FCB69; outline-offset: 2px; }
+
+  .payment { padding: 21px; border: 1px solid var(--line); border-radius: 19px; background: #F5F8F3; }
+  label.field { display: block; font-weight: 800; margin: 0 0 8px; }
+  input[type=tel], input[type=text] {
+    width: 100%; font: inherit; font-size: 18px; padding: 13px 14px; min-height: 54px;
+    border: 1px solid #D4DED4; border-radius: 12px; background: #fff; color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type=tel]:focus, input[type=text]:focus { outline: 3px solid rgba(19,131,74,.15); border-color: var(--signal); }
+  .hint { color: var(--muted); font-size: 13px; margin: 7px 0 15px; }
+
+  button.primary {
+    width: 100%; min-height: 58px; border: 0; border-radius: 13px; background: var(--signal-ink); color: #fff;
+    font: inherit; font-weight: 850; font-size: 17px; cursor: pointer; box-shadow: 0 8px 18px rgba(10,67,40,.16);
+    transition: background .16s ease, transform .16s ease;
+  }
+  button.primary:not(:disabled):hover { background: var(--signal); transform: translateY(-1px); }
+  button.primary:disabled { background: #AEBBB0; box-shadow: none; cursor: not-allowed; }
+  button.primary:focus-visible, button.link:focus-visible, summary:focus-visible { outline: 3px solid #8FCB69; outline-offset: 3px; }
+  button.link { background: none; border: 0; padding: 10px 0; font: inherit; color: var(--ink); text-decoration: underline; cursor: pointer; }
+  .secure-note { display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 700; margin: 11px 0 0; }
+  .secure-note svg { width: 14px; height: 14px; color: var(--signal); }
+
+  details { margin-top: 16px; padding: 0 19px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+  summary { cursor: pointer; font-weight: 750; padding: 14px 0; }
+  details .row { display: flex; gap: 10px; margin-top: 12px; }
+  details .row input { flex: 1; text-transform: uppercase; letter-spacing: 0.06em; }
+  details .row button { min-width: 104px; min-height: 52px; border: 1px solid var(--signal-ink); background: transparent; color: var(--signal-ink); border-radius: 10px; font: inherit; font-weight: 800; cursor: pointer; }
+
+  .err { color: var(--warn); font-weight: 700; margin: 12px 0 0; }
+  .notice { background: #FFF3CD; border-left: 5px solid #E0A800; padding: 12px 14px; margin: 0 0 20px; font-size: 14px; border-radius: 8px; }
+
+  .spinner { width: 44px; height: 44px; border-radius: 50%; border: 5px solid var(--line); border-top-color: var(--signal); animation: spin 0.9s linear infinite; margin: 0 0 22px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-top-color: var(--signal); border-right-color: var(--signal); } }
+  .big-time { font-size: 38px; font-weight: 800; letter-spacing: -0.02em; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .tick { width: 52px; height: 52px; border-radius: 50%; background: var(--signal); color: #fff; display: grid; place-items: center; font-size: 30px; font-weight: 800; margin: 0 0 20px; }
+  a.go { display: block; text-align: center; text-decoration: none; padding: 16px; line-height: 24px; }
+  footer { margin-top: 23px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: center; }
+  @media (max-width: 560px) {
+    body { padding-left: 12px; padding-right: 12px; }
+    main { padding: 22px 18px; border-radius: 21px; }
+    .brand { margin-bottom: 24px; }
+    .plans { gap: 9px; }
+    .plan { min-height: 108px; padding: 14px 12px; }
+    .plan .len { font-size: 19px; }
+    .plan .price { font-size: 16px; }
+    .payment { padding: 17px; }
+  }
+  @media (max-width: 380px) {
+    .plans { grid-template-columns: 1fr; }
+    .plan { min-height: 90px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 9.5a13 13 0 0 1 17 0M6.7 12.8a8 8 0 0 1 10.6 0M9.8 16a3.3 3.3 0 0 1 4.4 0M12 19h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span id="brand"></span></p>
+
+  <!-- 1. choose -->
+  <section id="s-choose" hidden>
+    <p class="eyebrow">Fast, easy, secure</p>
+    <h1>How long do you need?</h1>
+    <p class="sub">Choose your Wi-Fi pass. Pay with M-Pesa and get connected in seconds.</p>
+    <div class="notice" id="nomac" hidden>We couldn't detect your device. Disconnect from the wifi, reconnect, and this page will open again.</div>
+    <ul class="plans" id="plans"></ul>
+    <div class="payment">
+      <label class="field" for="phone">Pay with M-Pesa</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0712 345 678">
+      <p class="hint">Enter the number that should receive the payment prompt.</p>
+      <button class="primary" id="pay" type="button" disabled>Choose a package</button>
+      <p class="secure-note"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.9 8-7 10-4.1-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Secure checkout. Your connection starts after payment.</p>
+      <p class="err" id="err" role="alert" hidden></p>
+    </div>
+
+    <details id="voucher-box">
+      <summary>I have a voucher code</summary>
+      <div class="row">
+        <input id="vcode" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH" maxlength="12" aria-label="Voucher code">
+        <button id="redeem" type="button">Redeem</button>
+      </div>
+      <p class="err" id="verr" role="alert" hidden></p>
+    </details>
+  </section>
+
+  <!-- 2. waiting for the M-Pesa PIN -->
+  <section id="s-wait" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Check your phone</h1>
+    <p class="sub" id="wait-text"></p>
+    <p class="sub">Enter your M-Pesa PIN to finish paying. Don't close this page.</p>
+    <button class="link" id="wait-back" type="button">Use a different number</button>
+  </section>
+
+  <!-- 3. paid, waiting for the router -->
+  <section id="s-connect" hidden>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Payment received</h1>
+    <p class="sub" id="connect-text">Connecting you to the internet…</p>
+  </section>
+
+  <!-- 4. online -->
+  <section id="s-online" hidden>
+    <div class="tick" aria-hidden="true">✓</div>
+    <h1>You're online</h1>
+    <p class="sub">Your time ends at</p>
+    <p class="big-time" id="ends"></p>
+    <p class="sub" id="ends-day"></p>
+    <a class="primary go" id="go" hidden>Start browsing</a>
+    <p class="hint" id="close-hint">You can close this page.</p>
+  </section>
+
+  <!-- failed -->
+  <section id="s-fail" hidden>
+    <h1>Payment didn't go through</h1>
+    <p class="sub" id="fail-text"></p>
+    <button class="primary" id="retry" type="button">Try again</button>
+  </section>
+
+  <footer id="support"></footer>
+</main>
+
+<script>
+(function () {
+  var CTX = /*__CTX__*/null || {};
+  var $ = function (id) { return document.getElementById(id); };
+  var plans = [], chosen = null, pollTimer = null, orderId = null, startedAt = 0;
+
+  $('brand').textContent = CTX.business || 'WiFi';
+  if (CTX.support) $('support').textContent = 'Need help? Call ' + CTX.support + '.';
+
+  function show(name) {
+    ['choose', 'wait', 'connect', 'online', 'fail'].forEach(function (s) { $('s-' + s).hidden = s !== name; });
+    window.scrollTo(0, 0);
+  }
+  function api(method, url, body) {
+    return fetch(url, {
+      method: method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+  function fmtLen(min) {
+    if (min < 60) return min + ' min';
+    if (min < 1440) { var h = min / 60; return (h % 1 ? h.toFixed(1) : h) + (h === 1 ? ' hr' : ' hrs'); }
+    var d = min / 1440; return (d % 1 ? d.toFixed(1) : d) + (d === 1 ? ' day' : ' days');
+  }
+  function fmtSpeed(kbps) { return kbps ? 'Up to ' + (kbps >= 1000 ? (kbps / 1000) + ' Mbps' : kbps + ' kbps') : 'Full speed'; }
+  function fmtTime(ts) { return new Date(ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function setErr(el, msg) { el.textContent = msg || ''; el.hidden = !msg; }
+
+  function renderPlans() {
+    var ul = $('plans'); ul.innerHTML = '';
+    plans.forEach(function (p) {
+      var li = document.createElement('li');
+      var label = document.createElement('label'); label.className = 'plan';
+      var input = document.createElement('input'); input.type = 'radio'; input.name = 'plan'; input.value = p.id;
+      input.addEventListener('change', function () {
+        chosen = p;
+        Array.prototype.forEach.call(ul.querySelectorAll('.plan'), function (card) { card.classList.toggle('selected', card === label); });
+        refreshPay();
+      });
+      if (p.minutes === 60 || p.minutes === 10080) {
+        var badge = document.createElement('span'); badge.className = 'plan-badge';
+        badge.textContent = p.minutes === 60 ? 'POPULAR PICK' : 'BEST VALUE';
+        label.appendChild(badge);
+      }
+      var len = document.createElement('span'); len.className = 'len'; len.textContent = fmtLen(p.minutes);
+      var meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = fmtSpeed(p.down_kbps) + ', no data cap';
+      var price = document.createElement('span'); price.className = 'price';
+      var sm = document.createElement('small'); sm.textContent = 'KES'; price.appendChild(sm); price.appendChild(document.createTextNode(String(p.price)));
+      label.appendChild(input); label.appendChild(len); label.appendChild(meta); label.appendChild(price);
+      li.appendChild(label); ul.appendChild(li);
+    });
+  }
+  function refreshPay() {
+    var b = $('pay');
+    b.disabled = !chosen || (!CTX.mac);
+    b.textContent = chosen ? 'Pay KES ' + chosen.price + ' with M-Pesa' : 'Choose a package';
+  }
+
+  function stopPoll() { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } }
+
+  function showOnline(expiresAt) {
+    stopPoll();
+    $('ends').textContent = fmtTime(expiresAt);
+    var msLeft = expiresAt * 1000 - Date.now();
+    $('ends-day').textContent = msLeft > 12 * 3600 * 1000 ? new Date(expiresAt * 1000).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' }) : '';
+    if (CTX.originUrl) {
+      var host = CTX.originUrl.replace(/^https?:\/\//, '').split('/')[0];
+      $('go').href = CTX.originUrl; $('go').textContent = 'Continue to ' + host; $('go').hidden = false;
+    }
+    show('online');
+  }
+
+  // Poll the order until the router confirms the customer is online.
+  function pollOrder() {
+    api('GET', '/api/portal/order/' + orderId).then(function (o) {
+      if (o.status === 'pending') { schedule(); return; }
+      if (o.status === 'paid') {
+        if (o.online) { showOnline(o.expiresAt); return; }
+        show('connect');
+        if (o.gatewayOnline === false && Date.now() - startedAt > 30000) {
+          $('connect-text').textContent = 'Your payment is safe. The connection is taking longer than usual' + (CTX.support ? ', call ' + CTX.support + ' if it isn\'t working in a minute.' : '. Try again in a minute.');
+        }
+        schedule(); return;
+      }
+      var msg = o.message || 'The payment was not completed.';
+      if (o.status === 'expired') msg = 'We didn\'t get a response from M-Pesa in time. If money left your account, call us and we\'ll sort it out.';
+      if (o.status === 'underpaid') msg = 'The amount paid was less than the package price. ' + (CTX.support ? 'Call ' + CTX.support + '.' : '');
+      $('fail-text').textContent = msg; show('fail'); stopPoll();
+    }).catch(function () { schedule(); });
+    function schedule() { pollTimer = setTimeout(pollOrder, 2500); }
+  }
+
+  function pay() {
+    setErr($('err'), '');
+    var phone = $('phone').value.trim();
+    try { localStorage.setItem('wb_phone', phone); } catch (e) {}
+    $('pay').disabled = true; $('pay').textContent = 'Sending prompt…';
+    api('POST', '/api/portal/pay', { mac: CTX.mac, phone: phone, packageId: chosen.id }).then(function (r) {
+      orderId = r.orderId; startedAt = Date.now();
+      $('wait-text').textContent = 'We sent a request for KES ' + chosen.price + ' to ' + phone + '.';
+      show('wait'); pollOrder();
+    }).catch(function (e) { setErr($('err'), e.message); refreshPay(); });
+  }
+
+  function redeem() {
+    setErr($('verr'), '');
+    var code = $('vcode').value.trim();
+    if (!code) { setErr($('verr'), 'Type your voucher code first.'); return; }
+    $('redeem').disabled = true;
+    api('POST', '/api/portal/voucher', { mac: CTX.mac, code: code }).then(function () {
+      show('connect'); $('connect-text').textContent = 'Voucher accepted. Connecting you to the internet…';
+      startedAt = Date.now(); pollStatus();
+    }).catch(function (e) { setErr($('verr'), e.message); }).then(function () { $('redeem').disabled = false; });
+  }
+  function pollStatus() {
+    api('GET', '/api/portal/status?mac=' + encodeURIComponent(CTX.mac)).then(function (s) {
+      if (s.active && s.online) { showOnline(s.expiresAt); return; }
+      pollTimer = setTimeout(pollStatus, 2500);
+    }).catch(function () { pollTimer = setTimeout(pollStatus, 2500); });
+  }
+
+  $('pay').addEventListener('click', pay);
+  $('redeem').addEventListener('click', redeem);
+  $('vcode').addEventListener('keydown', function (e) { if (e.key === 'Enter') redeem(); });
+  $('phone').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !$('pay').disabled) pay(); });
+  $('wait-back').addEventListener('click', function () { stopPoll(); show('choose'); refreshPay(); });
+  $('retry').addEventListener('click', function () { show('choose'); refreshPay(); });
+
+  try { var saved = localStorage.getItem('wb_phone'); if (saved) $('phone').value = saved; } catch (e) {}
+  $('nomac').hidden = !!CTX.mac;
+
+  Promise.all([
+    api('GET', '/api/portal/packages'),
+    CTX.mac ? api('GET', '/api/portal/status?mac=' + encodeURIComponent(CTX.mac)) : Promise.resolve({ active: false })
+  ]).then(function (res) {
+    plans = res[0].packages; renderPlans(); refreshPay();
+    if (res[1].active && res[1].online) { showOnline(res[1].expiresAt); return; }
+    show('choose');
+  }).catch(function () {
+    show('choose'); setErr($('err'), 'Could not load packages. Check your connection and refresh.');
+  });
+})();
+</script>
+</body>
+</html>

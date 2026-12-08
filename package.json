@@ -1,0 +1,17 @@
+{
+  "name": "hotspot-billing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pay-as-you-go wifi hotspot billing: M-Pesa STK push, vouchers, openNDS gateway agent",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning tests/smoke.mjs && node --disable-warning=ExperimentalWarning tests/callback.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}
